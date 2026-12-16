@@ -214,12 +214,14 @@ function activitiesFrom(obj) {
 }
 const autoRosterSent = new Set();
 // Học sinh vào lớp bằng tên chưa có trong danh sách: tự thêm vào danh sách để cô theo dõi.
+// Tên từng bị "Xoá khỏi lớp" mà em đó vào buổi đang dạy thì đưa lại vào danh sách.
 function syncRoster(d) {
-  const hosts = d.hosts || {}, roster = d.roster || {}, toAdd = {};
+  const hosts = d.hosts || {}, roster = d.roster || {}, toAdd = {}, live = d.state?.sessionId;
   for (const [uid, m] of Object.entries(d.members || {})) {
     if (hosts[uid] || !m?.name) continue;
-    const rid = nameId(m.name);
-    if (!roster[rid] && !autoRosterSent.has(rid)) /* removed vẫn là có trong roster */ { autoRosterSent.add(rid); toAdd['roster/' + rid] = { name: m.name, order: now(), auto: true }; }
+    const rid = nameId(m.name), r = roster[rid];
+    const back = r?.removed && live && d.attend?.[live]?.[uid] != null;
+    if ((!r || back) && !autoRosterSent.has(rid)) { autoRosterSent.add(rid); toAdd['roster/' + rid] = { name: m.name, order: now(), auto: true }; }
   }
   if (Object.keys(toAdd).length) update(ref(state.conn.db, P(state.code)), toAdd).catch((e) => console.warn(e));
 }
@@ -233,8 +235,9 @@ function buildSessionRoom(d, sid) {
   for (const [uid, m] of Object.entries(d.members || {})) {
     if (hosts[uid] || !m?.name) continue; // màn "xem thử như học sinh" của cô không tính vào lớp
     const rid = nameId(m.name);
-    if (d.roster?.[rid]?.removed) continue;
-    const p = persons[rid] || add(rid, m.name, now());
+    // Đã xoá khỏi danh sách: vẫn hiện ở buổi em thực sự vào lớp hoặc trả lời.
+    if (d.roster?.[rid]?.removed && attend[uid] == null && !resp[uid]?.[sid]) continue;
+    const p = persons[rid] || add(rid, m.name, d.roster?.[rid]?.order ?? 9e15);
     p.uids.push(uid);
     const j = attend[uid];
     if (typeof j === 'number' && (p.joinedAt == null || j < p.joinedAt)) p.joinedAt = j;
