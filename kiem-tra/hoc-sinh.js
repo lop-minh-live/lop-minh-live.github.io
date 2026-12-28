@@ -7,7 +7,7 @@ function save(){if(!a)return;dirty=true;store.set(DK,JSON.stringify({sid,at:Date
 function left(){return a.mc.filter(x=>!x).length+a.tf.flat().filter(x=>!x).length+a.sa.filter(x=>!x.trim()).length;}
 function count(){const n=left();$('count').textContent=n?'Còn '+n+' ý chưa trả lời.':'Bạn đã trả lời hết các câu.';}
 function finish(){finished=true;clearTimeout(timer);$('live').hidden=$('lop').hidden=true;store.del(DK);say('✅ '+(st&&st.name?st.name+' đã':'Bạn đã')+' nộp bài thành công.\n\nBạn đã hoàn thành bài kiểm tra và có thể đóng trang này.');scrollTo(0,0);}
-function gone(){store.del(SK);sid='';clearTimeout(timer);$('live').hidden=$('lop').hidden=true;$('jmsg').textContent='Hãy điền lại họ và tên để vào phòng.';view('s-join');}
+function gone(){store.del(SK);sid='';clearTimeout(timer);$('live').hidden=$('lop').hidden=true;$('jmsg').textContent='Hãy điền lại họ và tên để vào phòng.';view('s-join');info=null;henDau();}
 function live(){const b=$('live');if(!st||finished)return;b.hidden=false;const s=Math.max(0,Math.round((endAt-Date.now())/1000)),on=st.status!=='waiting';b.className=fails>1?'off':on&&s<300?'gap':'';if(fails>1&&!on){b.textContent='Đang mất kết nối, trang sẽ tự nối lại.';return;}
 const k=on?[fails>1?el('span',{textContent:'Mất kết nối, bài vẫn được giữ trên máy'}):el('span',{},el('b',{textContent:st.doing}),' đang làm · ',el('b',{textContent:st.done}),' đã nộp'),el('span',{className:'gio'},'Còn ',el('b',{textContent:Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}))]:[el('span',{},el('b',{textContent:st.joined}),' / '+st.total+' bạn đã điểm danh')];b.replaceChildren(...k);}
 // Danh sách tên cả lớp, gom theo trạng thái, trong khung nhỏ cuộn được.
@@ -36,4 +36,13 @@ else if(r.none){if(!await ask('Không thấy "'+n.trim()+'" trong danh sách l�
 else if(r.pick){const v=await ask('Lớp có nhiều bạn trùng tên. Bạn là số thứ tự nào trong danh sách?',...r.pick.map(x=>[x.name+' (STT '+x.no+')',x.no]),['Quay lại','']);if(!v)break;o.no=v;}
 else if(r.dup){if(!await ask(r.dup+' đang ở trong phòng trên một máy khác hoặc tab khác.\n\nNếu chính là bạn mở lại trang thì bấm Tiếp tục. Nếu không phải, hãy báo cô.',['Quay lại',false],['Tiếp tục',true,true]))break;o.again=true;}}}catch(x){$('jmsg').textContent=x instanceof Busy?x.message+' Bấm lại lần nữa.':x.message;}$('go').disabled=false;};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll();else if(a&&dirty&&!finished&&!sending)/* rời trang: cất ngay bản nháp lên máy chủ */try{navigator.sendBeacon(MAY_CHU,JSON.stringify({fn:'hsPoll',args:[CODE,sid,pack()]}));}catch(e){}});
-(async()=>{try{const i=await call('hsInfo',CODE);$('title').textContent='Kiểm tra Toán · '+i.cls;$('when').textContent=i.when+' · '+i.minutes+' phút';sid=store.get(SK)||'';if(sid){say('Đang vào phòng…');poll();}else if(i.status==='closed')say('Buổi kiểm tra đã kết thúc, link đã đóng.');else view('s-join');}catch(e){$('title').textContent='Kiểm tra online';say(e instanceof Busy?'Chưa kết nối được. Hãy tải lại trang.':e.message);}})();
+// Màn hình đầu, chưa điền tên: sĩ số và đồng hồ chờ, tự cập nhật.
+let info=null,infoT;
+function dau(){if(sid||finished||!info||$('s-join').hidden)return;const b=$('live'),k=[],s=Math.max(0,Math.round((autoAt-Date.now())/1000)),h=Math.floor(s/3600),hai=n=>String(n).padStart(2,'0');
+if(info.total)k.push(el('span',{},el('b',{textContent:info.joined}),' / '+info.total+' bạn đã vào'+(info.status==='open'?' · ':''),...(info.status==='open'?[el('b',{textContent:info.done}),' đã nộp']:[])));
+if(info.status==='waiting'&&autoAt)k.push(el('span',{className:'gio'},'Mở đề sau ',el('b',{textContent:(h?h+':'+hai(Math.floor(s/60)%60):Math.floor(s/60))+':'+hai(s%60)})));
+b.className='';b.hidden=!k.length;b.replaceChildren(...k);}
+function nhan(i){info=i;autoAt=i.auto>0?Date.now()+i.auto:0;if(i.status==='closed'){$('live').hidden=true;say('Buổi kiểm tra đã kết thúc, link đã đóng.');}else{view('s-join');dau();henDau();}}
+function henDau(){clearTimeout(infoT);infoT=setTimeout(async()=>{if(sid||finished)return;if(document.visibilityState!=='visible')return henDau();try{const i=await call1('hsInfo',CODE);if(!sid)nhan(i);}catch(e){if(!sid)henDau();}},10000+Math.random()*3000);}
+setInterval(dau,1000);
+(async()=>{try{const i=await call('hsInfo',CODE);$('title').textContent='Kiểm tra Toán · '+i.cls;$('when').textContent=i.when+' · '+i.minutes+' phút';sid=store.get(SK)||'';if(sid){say('Đang vào phòng…');poll();}else nhan(i);}catch(e){$('title').textContent='Kiểm tra online';say(e instanceof Busy?'Chưa kết nối được. Hãy tải lại trang.':e.message);}})();
