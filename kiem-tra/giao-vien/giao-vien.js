@@ -1,8 +1,9 @@
 const ST={waiting:'Chưa bắt đầu',open:'Đang làm bài',closed:'Đã kết thúc'};let K='',code='',room=null,endAt=0,seq=0,timer;
 // Link giáo viên có phần khóa sau dấu #: mở là vào thẳng. Khóa được cất vào máy rồi xóa khỏi thanh địa chỉ, để chiếu màn hình không lộ.
-let thu=location.hash.endsWith('-thu');if(location.hash.length>5){K=location.hash.slice(1).replace(/-thu$/,'');store.set('kt_gv',K);history.replaceState(null,'',location.pathname);}else K=store.get('kt_gv')||'';
+let thu=location.hash.endsWith('-thu');if(location.hash.length>5){K=location.hash.slice(1).replace(/-thu$/,'');store.set('kt_gv',K);}else{K=store.get('kt_gv')||'';if(K)history.replaceState(null,'','#'+K);}/* giữ đủ link trên thanh địa chỉ để chia sẻ hay mở bằng trình duyệt khác vẫn vào được */
+addEventListener('hashchange',()=>location.reload());
 const g=(fn,...a)=>call(fn,K,...a);
-function login(){$('room').hidden=true;$('login').hidden=false;$('title').textContent='Trang giáo viên';$('lmsg').textContent='Hãy mở trang này bằng đúng link dành cho giáo viên.';}
+function login(){$('room').hidden=true;$('login').hidden=false;$('title').textContent='Trang giáo viên';$('lmsg').textContent='Link này bị thiếu phần cuối. Hãy mở trang này bằng đúng link dành cho giáo viên, đủ cả phần sau dấu #.';}
 let rooms=[];
 // Chấm: lấy từng bài đã nộp (tối đa 3 bài một lúc), chấm bằng đáp án máy chủ gửi, nhớ lại để khỏi tải lần nữa.
 const bai={};let dangTai=0;const lay={};
